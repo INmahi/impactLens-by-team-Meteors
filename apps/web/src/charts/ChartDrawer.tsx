@@ -174,7 +174,7 @@ function ChartBody({ a, v, r, regions, variables }: { a: AnalysisResult; v: Vari
     [],
   )
 
-  const fileBase = `trend-detective_${v.id}_${r.id}_${a.start}_${a.end}_${type}`
+  const fileBase = `impactlens_${v.id}_${r.id}_${a.start}_${a.end}_${type}`
 
   // Exports show what is on screen (the zoomed window, y rescaled) but without the zoom slider.
   function exportOption(): echarts.EChartsCoreOption {
@@ -189,10 +189,9 @@ function ChartBody({ a, v, r, regions, variables }: { a: AnalysisResult; v: Vari
   }
   function savePng() {
     if (!out?.option || !el.current) return
-    const w = el.current.clientWidth || 900
-    const h = el.current.clientHeight || 320
+    const { w, h } = exportSize(el.current)
     const div = document.createElement('div')
-    const pngChart = echarts.init(div, null, { renderer: 'canvas', width: w, height: h - ZOOM_EXTRA })
+    const pngChart = echarts.init(div, null, { renderer: 'canvas', width: w, height: h })
     pngChart.setOption({ ...exportOption(), animation: false })
     const url = pngChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#0b1220' })
     pngChart.dispose()
@@ -200,9 +199,8 @@ function ChartBody({ a, v, r, regions, variables }: { a: AnalysisResult; v: Vari
   }
   function saveSvg() {
     if (!out?.option || !el.current) return
-    const w = el.current.clientWidth || 900
-    const h = el.current.clientHeight || 320
-    const svgChart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: w, height: h - ZOOM_EXTRA })
+    const { w, h } = exportSize(el.current)
+    const svgChart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: w, height: h })
     svgChart.setOption(exportOption())
     const svg = svgChart.renderToSVGString()
     download(`${fileBase}.svg`, svg.startsWith('<?xml') ? svg : `<?xml version="1.0" encoding="UTF-8"?>
@@ -286,6 +284,15 @@ function fitNarrow(option: echarts.EChartsCoreOption, width: number): echarts.EC
     graphic: graphic.map((g) => ({ ...g, style: { ...(g.style as object), width: w, overflow: 'break', fontSize: 10 } })),
     dataZoom: zoom.map((z) => (z.type === 'slider' ? { ...z, bottom: ((z.bottom as number) ?? 44) + 28, left: 52, right: 16 } : z)),
   }
+}
+
+/**
+ * Export size: never smaller than a desktop chart (960 x 400), whatever the screen. The export uses the desktop
+ * layout (fitNarrow is only for the live phone chart), so a phone-width export cut off the title, subtitle and
+ * source line (boss, 2026-11-14).
+ */
+function exportSize(node: HTMLElement): { w: number; h: number } {
+  return { w: Math.max(node.clientWidth || 0, 960), h: Math.max((node.clientHeight || 0) - ZOOM_EXTRA, 400) }
 }
 
 /** Extra height the live chart gives the zoom slider (exports leave it out). */
